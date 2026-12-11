@@ -5,7 +5,7 @@ import { isBookmarksSyncEnabled } from "../domain/sync";
 import { EventBus, toJsonRpcNotification } from "../events/bus";
 import { handleJsonRpcPayload } from "../rpc/handler";
 import { errorResponse, JSON_RPC_ERRORS } from "../rpc/errors";
-import { createAuthMiddleware } from "./auth";
+import { createAuthMiddleware, rejectBrowserOrigin } from "./auth";
 
 type AppOptions = {
   gateway: BookmarksGateway;
@@ -16,6 +16,8 @@ type AppOptions = {
 export function createApp(options: AppOptions) {
   const app = express();
   const authMiddleware = createAuthMiddleware(options.auth);
+
+  app.use(rejectBrowserOrigin);
 
   app.get("/healthz", (_req, res) => {
     res.status(200).json({ ok: true });

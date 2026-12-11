@@ -72,3 +72,28 @@ export function createAuthMiddleware(auth: AuthMode) {
     next();
   };
 }
+
+/**
+ * Browsers attach an Origin header to cross-origin requests and to every
+ * WebSocket handshake; curl and Node clients do not. Refusing such requests
+ * stops a web page from driving the gateway through the user's browser,
+ * which a loopback bind and AUTH_TOKEN=off do not prevent.
+ */
+export function hasBrowserOrigin(req: IncomingMessage): boolean {
+  return req.headers.origin !== undefined;
+}
+
+export function rejectBrowserOrigin(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (hasBrowserOrigin(req)) {
+    res.status(403).json({
+      error: "Forbidden",
+    });
+    return;
+  }
+
+  next();
+}

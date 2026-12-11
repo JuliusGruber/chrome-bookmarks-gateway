@@ -46,8 +46,8 @@ export async function startServer(): Promise<void> {
     });
   });
 
-  server.listen(config.port, () => {
-    console.log(`service listening on :${config.port}`);
+  server.listen(config.port, config.host, () => {
+    console.log(`service listening on ${config.host}:${config.port}`);
     if (config.auth.enabled) {
       if (config.auth.generated) {
         console.log(`AUTH_TOKEN_GENERATED=${config.auth.token}`);

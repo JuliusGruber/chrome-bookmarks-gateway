@@ -177,6 +177,19 @@ WebSocket RPC request frame (`GET /ws`):
 }
 ```
 
+## Network exposure (`HOST`, `Origin`)
+
+- `HOST` unset — the service binds to `127.0.0.1` only
+- `HOST=<address>` — bind address; the Docker image sets `HOST=0.0.0.0` so the published port works
+- Any request that carries an `Origin` header is refused with `403` on every HTTP route and on the `/ws` upgrade. Browsers send `Origin` on cross-origin requests and on every WebSocket handshake; curl and Node clients do not. This keeps a web page open in a browser on the same machine from calling the gateway, which a loopback bind alone does not prevent.
+
+To run without Docker against an already running Chrome:
+
+```bash
+npm ci && npm run build
+PORT=3222 AUTH_TOKEN=off CHROME_CDP_URL=http://127.0.0.1:9222 node dist/index.js
+```
+
 ## Auth (`AUTH_TOKEN`)
 
 - `AUTH_TOKEN=off` — auth disabled

@@ -42,6 +42,7 @@ COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh \
   && mkdir -p /data/chrome-profile
 
+ENV HOST=0.0.0.0
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 CMD curl -fsS "http://127.0.0.1:${PORT:-3000}/healthz" || exit 1
 ENTRYPOINT ["dumb-init", "--", "/usr/local/bin/docker-entrypoint.sh"]

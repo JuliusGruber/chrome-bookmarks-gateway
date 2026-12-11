@@ -15,6 +15,18 @@ describe("resolveStartupConfig", () => {
     expect(cfg.port).toBe(DEFAULT_PORT);
   });
 
+  test("binds to loopback unless HOST is set", () => {
+    expect(resolveStartupConfig({} as NodeJS.ProcessEnv).host).toBe(
+      "127.0.0.1",
+    );
+    expect(
+      resolveStartupConfig({ HOST: "  " } as NodeJS.ProcessEnv).host,
+    ).toBe("127.0.0.1");
+    expect(
+      resolveStartupConfig({ HOST: " 0.0.0.0 " } as NodeJS.ProcessEnv).host,
+    ).toBe("0.0.0.0");
+  });
+
   test("falls back to default port when PORT is not a number", () => {
     const cfg = resolveStartupConfig({
       PORT: "abc",

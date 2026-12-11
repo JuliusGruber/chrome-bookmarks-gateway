@@ -128,6 +128,43 @@ describe("WebSocket transport", () => {
     expect(unexpected).toBe(401);
   });
 
+  test("refuses websocket upgrade that carries a browser Origin header", async () => {
+    const server = createServer();
+    stopFns.push(
+      setupWebSocketTransport({
+        server,
+        bus: new EventBus(),
+        gateway: { call: vi.fn(async () => []) },
+        auth: { enabled: false },
+      }),
+    );
+
+    await new Promise<void>((resolve) => server.listen(0, () => resolve()));
+    servers.push(server);
+    const address = server.address();
+    if (!address || typeof address === "string") {
+      throw new Error("Unexpected server address");
+    }
+
+    const ws = new WebSocket(`ws://127.0.0.1:${address.port}/ws`, {
+      origin: "https://evil.example",
+    });
+    clients.push(ws);
+    const unexpected = await new Promise<number>((resolve, reject) => {
+      ws.once(
+        "unexpected-response",
+        (_req: ClientRequest, res: IncomingMessage) =>
+          resolve(res.statusCode ?? 0),
+      );
+      ws.once("open", () =>
+        reject(new Error("ws must not open with an Origin header")),
+      );
+      ws.once("error", () => undefined);
+    });
+
+    expect(unexpected).toBe(403);
+  });
+
   test("accepts bearer header and query token for websocket upgrade", async () => {
     const bus = new EventBus();
     const gateway: BookmarksGateway = { call: vi.fn(async () => []) };

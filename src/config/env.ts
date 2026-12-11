@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import {
   DEFAULT_CHROME_PROFILE_DIR,
+  DEFAULT_HOST,
   DEFAULT_PORT,
   DEFAULT_WEBHOOK_TIMEOUT_MS,
   resolveCdpHttpUrl,
@@ -11,6 +12,7 @@ export type AuthMode =
   | { enabled: true; token: string; generated: boolean };
 
 export type StartupConfig = {
+  host: string;
   port: number;
   chromeProfileDir: string;
   cdpHttpUrl: string;
@@ -81,6 +83,7 @@ function parseWebhookTimeout(input: string | undefined): number {
 
 export function resolveStartupConfig(env: NodeJS.ProcessEnv): StartupConfig {
   return {
+    host: env.HOST?.trim() || DEFAULT_HOST,
     port: parsePort(env.PORT),
     chromeProfileDir:
       env.CHROME_PROFILE_DIR?.trim() || DEFAULT_CHROME_PROFILE_DIR,

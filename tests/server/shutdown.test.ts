@@ -19,7 +19,7 @@ function createFakeServer(): FakeServer {
   let connectionHandler: ((socket: FakeSocket) => void) | null = null;
 
   return {
-    listen: vi.fn((_port: number, cb?: () => void) => {
+    listen: vi.fn((_port: number, _host: string, cb?: () => void) => {
       cb?.();
     }),
     close: vi.fn((_cb?: () => void) => {
@@ -82,6 +82,7 @@ describe("startServer shutdown", () => {
     }));
     vi.doMock("../../src/config/env", () => ({
       resolveStartupConfig: vi.fn(() => ({
+        host: "127.0.0.1",
         port: 3000,
         chromeProfileDir: "/tmp/chrome-profile",
         auth: { enabled: false },
@@ -133,7 +134,7 @@ describe("startServer shutdown", () => {
 
   test("clears reconnect timer on shutdown", async () => {
     const fakeServer = {
-      listen: vi.fn((_port: number, cb?: () => void) => cb?.()),
+      listen: vi.fn((_port: number, _host: string, cb?: () => void) => cb?.()),
       close: vi.fn((cb?: () => void) => cb?.()),
       on: vi.fn(),
       off: vi.fn(),
@@ -152,6 +153,7 @@ describe("startServer shutdown", () => {
     }));
     vi.doMock("../../src/config/env", () => ({
       resolveStartupConfig: vi.fn(() => ({
+        host: "127.0.0.1",
         port: 3010,
         chromeProfileDir: "/tmp/profile",
         auth: { enabled: false },
@@ -179,7 +181,7 @@ describe("startServer shutdown", () => {
 
   test("logs auth mode off and exits via close callback", async () => {
     const fakeServer = {
-      listen: vi.fn((_port: number, cb?: () => void) => cb?.()),
+      listen: vi.fn((_port: number, _host: string, cb?: () => void) => cb?.()),
       close: vi.fn((cb?: () => void) => cb?.()),
       on: vi.fn(),
       off: vi.fn(),
@@ -194,6 +196,7 @@ describe("startServer shutdown", () => {
     }));
     vi.doMock("../../src/config/env", () => ({
       resolveStartupConfig: vi.fn(() => ({
+        host: "127.0.0.1",
         port: 3001,
         chromeProfileDir: "/tmp/profile",
         auth: { enabled: false },
@@ -212,7 +215,7 @@ describe("startServer shutdown", () => {
     await startServer();
     process.emit("SIGINT");
 
-    expect(logSpy).toHaveBeenCalledWith("service listening on :3001");
+    expect(logSpy).toHaveBeenCalledWith("service listening on 127.0.0.1:3001");
     expect(logSpy).toHaveBeenCalledWith("auth mode: off");
     expect(logSpy).toHaveBeenCalledWith("chrome profile dir: /tmp/profile");
     expect(exitSpy).toHaveBeenCalledWith(0);
@@ -220,7 +223,7 @@ describe("startServer shutdown", () => {
 
   test("reconnects after event stream failure and logs provided token mode", async () => {
     const fakeServer = {
-      listen: vi.fn((_port: number, cb?: () => void) => cb?.()),
+      listen: vi.fn((_port: number, _host: string, cb?: () => void) => cb?.()),
       close: vi.fn((_cb?: () => void) => undefined),
       on: vi.fn(),
       off: vi.fn(),
@@ -240,6 +243,7 @@ describe("startServer shutdown", () => {
     }));
     vi.doMock("../../src/config/env", () => ({
       resolveStartupConfig: vi.fn(() => ({
+        host: "127.0.0.1",
         port: 3002,
         chromeProfileDir: "/tmp/profile2",
         auth: { enabled: true, token: "provided", generated: false },
@@ -272,7 +276,7 @@ describe("startServer shutdown", () => {
 
   test("logs generated auth token and avoids duplicate reconnect scheduling", async () => {
     const fakeServer = {
-      listen: vi.fn((_port: number, cb?: () => void) => cb?.()),
+      listen: vi.fn((_port: number, _host: string, cb?: () => void) => cb?.()),
       close: vi.fn((_cb?: () => void) => undefined),
       on: vi.fn(),
       off: vi.fn(),
@@ -295,6 +299,7 @@ describe("startServer shutdown", () => {
     }));
     vi.doMock("../../src/config/env", () => ({
       resolveStartupConfig: vi.fn(() => ({
+        host: "127.0.0.1",
         port: 3003,
         chromeProfileDir: "/tmp/profile3",
         auth: { enabled: true, token: "generated-token", generated: true },
@@ -321,7 +326,7 @@ describe("startServer shutdown", () => {
 
   test("publishes bookmark events from stream callback", async () => {
     const fakeServer = {
-      listen: vi.fn((_port: number, cb?: () => void) => cb?.()),
+      listen: vi.fn((_port: number, _host: string, cb?: () => void) => cb?.()),
       close: vi.fn((_cb?: () => void) => undefined),
       on: vi.fn(),
       off: vi.fn(),
@@ -343,6 +348,7 @@ describe("startServer shutdown", () => {
     }));
     vi.doMock("../../src/config/env", () => ({
       resolveStartupConfig: vi.fn(() => ({
+        host: "127.0.0.1",
         port: 3030,
         chromeProfileDir: "/tmp/profile3",
         auth: { enabled: false },
@@ -371,7 +377,7 @@ describe("startServer shutdown", () => {
 
   test("skips reconnect attempt callback when shutdown happens first", async () => {
     const fakeServer = {
-      listen: vi.fn((_port: number, cb?: () => void) => cb?.()),
+      listen: vi.fn((_port: number, _host: string, cb?: () => void) => cb?.()),
       close: vi.fn((cb?: () => void) => cb?.()),
       on: vi.fn(),
       off: vi.fn(),
@@ -390,6 +396,7 @@ describe("startServer shutdown", () => {
     }));
     vi.doMock("../../src/config/env", () => ({
       resolveStartupConfig: vi.fn(() => ({
+        host: "127.0.0.1",
         port: 3031,
         chromeProfileDir: "/tmp/profile4",
         auth: { enabled: false },
@@ -413,7 +420,7 @@ describe("startServer shutdown", () => {
 
   test("string rejections from event stream are stringified in reconnect log", async () => {
     const fakeServer = {
-      listen: vi.fn((_port: number, cb?: () => void) => cb?.()),
+      listen: vi.fn((_port: number, _host: string, cb?: () => void) => cb?.()),
       close: vi.fn((_cb?: () => void) => undefined),
       on: vi.fn(),
       off: vi.fn(),
@@ -430,6 +437,7 @@ describe("startServer shutdown", () => {
     }));
     vi.doMock("../../src/config/env", () => ({
       resolveStartupConfig: vi.fn(() => ({
+        host: "127.0.0.1",
         port: 3032,
         chromeProfileDir: "/tmp/profile5",
         auth: { enabled: false },

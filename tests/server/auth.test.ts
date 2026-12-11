@@ -133,6 +133,27 @@ describe("auth", () => {
     expect(res.status).toBe(200);
   });
 
+  test("refuses requests that carry a browser Origin header", async () => {
+    const app = createApp({
+      gateway,
+      bus: new EventBus(),
+      auth: { enabled: false },
+    });
+
+    const rpc = await request(app)
+      .post("/rpc")
+      .set("Origin", "https://evil.example")
+      .set("Content-Type", "text/plain")
+      .send('{"jsonrpc":"2.0","id":1,"method":"getTree","params":[]}');
+    expect(rpc.status).toBe(403);
+    expect(rpc.body).toEqual({ error: "Forbidden" });
+
+    const sse = await request(app)
+      .get("/sse")
+      .set("Origin", "http://localhost:3000");
+    expect(sse.status).toBe(403);
+  });
+
   test("empty AUTH_TOKEN generates token", async () => {
     const cfg = resolveStartupConfig({} as NodeJS.ProcessEnv);
     expect(cfg.auth.enabled).toBe(true);

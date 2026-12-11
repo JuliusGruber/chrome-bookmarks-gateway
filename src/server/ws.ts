@@ -5,7 +5,7 @@ import { EventBus, toJsonRpcNotification } from "../events/bus";
 import { errorResponse, JSON_RPC_ERRORS } from "../rpc/errors";
 import { handleJsonRpcPayload } from "../rpc/handler";
 import type { AuthMode } from "../config/env";
-import { isAuthorizedUpgradeRequest } from "./auth";
+import { hasBrowserOrigin, isAuthorizedUpgradeRequest } from "./auth";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
 
 type WebSocketTransportOptions = {
@@ -77,12 +77,16 @@ function isTargetPath(req: IncomingMessage, path: string): boolean {
   return parsed.pathname === path;
 }
 
-function writeUnauthorizedAndClose(socket: Socket): void {
+function writeErrorAndClose(
+  socket: Socket,
+  status: string,
+  error: string,
+): void {
   socket.write(
-    "HTTP/1.1 401 Unauthorized\r\n" +
+    `HTTP/1.1 ${status}\r\n` +
       "Connection: close\r\n" +
       "Content-Type: application/json\r\n\r\n" +
-      JSON.stringify({ error: "Unauthorized" }),
+      JSON.stringify({ error }),
   );
   socket.destroy();
 }
@@ -112,8 +116,13 @@ export function setupWebSocketTransport(
       return;
     }
 
+    if (hasBrowserOrigin(req)) {
+      writeErrorAndClose(socket, "403 Forbidden", "Forbidden");
+      return;
+    }
+
     if (!isAuthorizedUpgradeRequest(req, options.auth)) {
-      writeUnauthorizedAndClose(socket);
+      writeErrorAndClose(socket, "401 Unauthorized", "Unauthorized");
       return;
     }
 
