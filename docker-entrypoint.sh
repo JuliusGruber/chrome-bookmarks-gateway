@@ -11,6 +11,8 @@ Usage:
 
 Environment variables:
   PORT                        API port inside container (default: 3000)
+  HOST                        Bind address (image default: 0.0.0.0)
+  ALLOWED_HOSTS               Comma-separated Host names to accept besides loopback; unset = any Host
   AUTH_TOKEN                  off | <token> | empty/unset (auto-generate)
   CHROME_CDP_URL              External Chrome CDP HTTP URL; skips local Chrome when set
   CHROME_PROFILE_DIR          Chrome profile path (default: /data/chrome-profile)

@@ -39,7 +39,9 @@ COPY package.json ./
 COPY --from=deps-prod /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh \
+# A checkout with CRLF line endings (Git on Windows) would break the shebang line.
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+  && chmod 0755 /usr/local/bin/docker-entrypoint.sh \
   && mkdir -p /data/chrome-profile
 
 ENV HOST=0.0.0.0
