@@ -97,3 +97,38 @@ export function rejectBrowserOrigin(
 
   next();
 }
+
+/** Host header as `name`, `name:port`, `[v6]` or `[v6]:port`; nothing else. */
+const HOST_HEADER_PATTERN = /^(\[[^\]]+\]|[^:@/\s]+)(?::\d+)?$/;
+
+/**
+ * A page that points its own hostname at this machine (DNS rebinding) makes
+ * same-origin requests, which carry no Origin header, so the Origin refusal
+ * does not see them. Its Host header still names the page's hostname, never
+ * this service. `allowedHosts` lists the accepted names without port, in
+ * lower case; null or undefined accepts any Host.
+ */
+export function isAllowedHost(
+  req: IncomingMessage,
+  allowedHosts: string[] | null | undefined,
+): boolean {
+  if (!allowedHosts) {
+    return true;
+  }
+
+  const match = HOST_HEADER_PATTERN.exec(req.headers.host ?? "");
+  return match !== null && allowedHosts.includes(match[1].toLowerCase());
+}
+
+export function createHostGuard(allowedHosts: string[] | null | undefined) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!isAllowedHost(req, allowedHosts)) {
+      res.status(403).json({
+        error: "Forbidden",
+      });
+      return;
+    }
+
+    next();
+  };
+}

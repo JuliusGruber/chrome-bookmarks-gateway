@@ -27,6 +27,53 @@ describe("resolveStartupConfig", () => {
     ).toBe("0.0.0.0");
   });
 
+  test("restricts the Host header to loopback names on a loopback bind", () => {
+    const loopbackNames = ["127.0.0.1", "localhost", "[::1]"];
+
+    expect(resolveStartupConfig({} as NodeJS.ProcessEnv).allowedHosts).toEqual(
+      loopbackNames,
+    );
+    for (const host of ["127.0.0.1", "127.0.0.2", "localhost", "::1"]) {
+      expect(
+        resolveStartupConfig({ HOST: host } as NodeJS.ProcessEnv).allowedHosts,
+        host,
+      ).toEqual(loopbackNames);
+    }
+  });
+
+  test("accepts any Host header on a non-loopback bind unless ALLOWED_HOSTS is set", () => {
+    expect(
+      resolveStartupConfig({ HOST: "0.0.0.0" } as NodeJS.ProcessEnv)
+        .allowedHosts,
+    ).toBeNull();
+    expect(
+      resolveStartupConfig({
+        HOST: "0.0.0.0",
+        ALLOWED_HOSTS: " , ",
+      } as NodeJS.ProcessEnv).allowedHosts,
+    ).toBeNull();
+    expect(
+      resolveStartupConfig({
+        HOST: "0.0.0.0",
+        ALLOWED_HOSTS: " Bookmarks.LAN , 192.168.1.20",
+      } as NodeJS.ProcessEnv).allowedHosts,
+    ).toEqual([
+      "127.0.0.1",
+      "localhost",
+      "[::1]",
+      "bookmarks.lan",
+      "192.168.1.20",
+    ]);
+  });
+
+  test("ALLOWED_HOSTS adds names on a loopback bind", () => {
+    expect(
+      resolveStartupConfig({
+        ALLOWED_HOSTS: "gateway.internal",
+      } as NodeJS.ProcessEnv).allowedHosts,
+    ).toEqual(["127.0.0.1", "localhost", "[::1]", "gateway.internal"]);
+  });
+
   test("falls back to default port when PORT is not a number", () => {
     const cfg = resolveStartupConfig({
       PORT: "abc",

@@ -165,6 +165,47 @@ describe("WebSocket transport", () => {
     expect(unexpected).toBe(403);
   });
 
+  test("refuses websocket upgrade whose Host header is not an allowed host", async () => {
+    const server = createServer();
+    stopFns.push(
+      setupWebSocketTransport({
+        server,
+        bus: new EventBus(),
+        gateway: { call: vi.fn(async () => []) },
+        auth: { enabled: false },
+        allowedHosts: ["127.0.0.1", "localhost", "[::1]"],
+      }),
+    );
+
+    await new Promise<void>((resolve) => server.listen(0, () => resolve()));
+    servers.push(server);
+    const address = server.address();
+    if (!address || typeof address === "string") {
+      throw new Error("Unexpected server address");
+    }
+
+    const foreign = new WebSocket(`ws://127.0.0.1:${address.port}/ws`, {
+      headers: { Host: "evil.example:3222" },
+    });
+    clients.push(foreign);
+    const unexpected = await new Promise<number>((resolve, reject) => {
+      foreign.once(
+        "unexpected-response",
+        (_req: ClientRequest, res: IncomingMessage) =>
+          resolve(res.statusCode ?? 0),
+      );
+      foreign.once("open", () =>
+        reject(new Error("ws must not open with a foreign Host header")),
+      );
+      foreign.once("error", () => undefined);
+    });
+    expect(unexpected).toBe(403);
+
+    const local = new WebSocket(`ws://127.0.0.1:${address.port}/ws`);
+    clients.push(local);
+    await waitForWsOpen(local);
+  });
+
   test("accepts bearer header and query token for websocket upgrade", async () => {
     const bus = new EventBus();
     const gateway: BookmarksGateway = { call: vi.fn(async () => []) };

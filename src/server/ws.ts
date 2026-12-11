@@ -5,7 +5,11 @@ import { EventBus, toJsonRpcNotification } from "../events/bus";
 import { errorResponse, JSON_RPC_ERRORS } from "../rpc/errors";
 import { handleJsonRpcPayload } from "../rpc/handler";
 import type { AuthMode } from "../config/env";
-import { hasBrowserOrigin, isAuthorizedUpgradeRequest } from "./auth";
+import {
+  hasBrowserOrigin,
+  isAllowedHost,
+  isAuthorizedUpgradeRequest,
+} from "./auth";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
 
 type WebSocketTransportOptions = {
@@ -13,6 +17,8 @@ type WebSocketTransportOptions = {
   bus: EventBus;
   gateway: BookmarksGateway;
   auth: AuthMode;
+  /** Accepted Host header names; null or omitted accepts any Host. */
+  allowedHosts?: string[] | null;
   path?: string;
 };
 
@@ -116,7 +122,7 @@ export function setupWebSocketTransport(
       return;
     }
 
-    if (hasBrowserOrigin(req)) {
+    if (hasBrowserOrigin(req) || !isAllowedHost(req, options.allowedHosts)) {
       writeErrorAndClose(socket, "403 Forbidden", "Forbidden");
       return;
     }

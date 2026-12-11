@@ -23,6 +23,7 @@ export async function startServer(): Promise<void> {
     gateway,
     bus,
     auth: config.auth,
+    allowedHosts: config.allowedHosts,
   });
 
   const server = createServer(app);
@@ -31,6 +32,7 @@ export async function startServer(): Promise<void> {
     bus,
     gateway,
     auth: config.auth,
+    allowedHosts: config.allowedHosts,
   });
   const stopWebhookTransport = setupWebhookTransport({
     bus,

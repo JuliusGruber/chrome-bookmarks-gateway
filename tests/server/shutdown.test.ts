@@ -179,6 +179,58 @@ describe("startServer shutdown", () => {
     expect(exitSpy).toHaveBeenCalledWith(0);
   });
 
+  test("applies the configured allowed hosts to the app and the websocket upgrade", async () => {
+    const fakeServer = {
+      listen: vi.fn((_port: number, _host: string, cb?: () => void) => cb?.()),
+      close: vi.fn((cb?: () => void) => cb?.()),
+      on: vi.fn(),
+      off: vi.fn(),
+    };
+    const createApp = vi.fn(
+      (_options: { allowedHosts?: string[] | null }) => ({}),
+    );
+
+    vi.doMock("node:http", () => ({
+      createServer: vi.fn(() => fakeServer),
+    }));
+    vi.doMock("../../src/cdp/client", () => ({
+      createBookmarksGateway: vi.fn(() => ({ call: vi.fn() })),
+      startBookmarksEventStream: vi.fn(async () => vi.fn()),
+    }));
+    vi.doMock("../../src/config/env", () => ({
+      resolveStartupConfig: vi.fn(() => ({
+        host: "127.0.0.1",
+        port: 3001,
+        chromeProfileDir: "/tmp/profile",
+        auth: { enabled: false },
+        allowedHosts: ["127.0.0.1"],
+      })),
+    }));
+    vi.doMock("../../src/server/app", () => ({ createApp }));
+
+    vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    const { startServer } = await import("../../src/server/index");
+    await startServer();
+
+    expect(createApp.mock.calls[0][0].allowedHosts).toEqual(["127.0.0.1"]);
+
+    const onUpgrade = fakeServer.on.mock.calls.find(
+      ([event]) => event === "upgrade",
+    )?.[1] as (req: unknown, socket: unknown, head: Buffer) => void;
+    const socket = { write: vi.fn(), destroy: vi.fn() };
+    onUpgrade(
+      { url: "/ws", headers: { host: "evil.example:3001" } },
+      socket,
+      Buffer.alloc(0),
+    );
+    expect(socket.write.mock.calls[0][0]).toContain("403 Forbidden");
+    expect(socket.destroy).toHaveBeenCalled();
+
+    process.emit("SIGINT");
+  });
+
   test("logs auth mode off and exits via close callback", async () => {
     const fakeServer = {
       listen: vi.fn((_port: number, _host: string, cb?: () => void) => cb?.()),

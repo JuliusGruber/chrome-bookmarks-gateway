@@ -17,6 +17,8 @@ export type StartupConfig = {
   chromeProfileDir: string;
   cdpHttpUrl: string;
   auth: AuthMode;
+  /** Accepted Host header names (no port, lower case); null accepts any. */
+  allowedHosts: string[] | null;
   webhooks: {
     urls: string[];
     timeoutMs: number;
@@ -47,6 +49,34 @@ function resolveAuthMode(rawToken: string | undefined): AuthMode {
     token: crypto.randomBytes(24).toString("hex"),
     generated: true,
   };
+}
+
+const LOOPBACK_HOST_NAMES = ["127.0.0.1", "localhost", "[::1]"];
+
+function isLoopbackBind(host: string): boolean {
+  return host === "localhost" || host === "::1" || host.startsWith("127.");
+}
+
+/**
+ * On a loopback bind every client reaches the service under a loopback name,
+ * so any other Host header is refused. On a wider bind (the Docker image) the
+ * name clients use is not knowable, so the check is off unless ALLOWED_HOSTS
+ * names the accepted hosts. Loopback names stay accepted either way.
+ */
+function resolveAllowedHosts(
+  host: string,
+  rawAllowedHosts: string | undefined,
+): string[] | null {
+  const extra = (rawAllowedHosts ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0);
+
+  if (extra.length === 0 && !isLoopbackBind(host)) {
+    return null;
+  }
+
+  return [...LOOPBACK_HOST_NAMES, ...extra];
 }
 
 function isHttpUrl(input: string): boolean {
@@ -82,13 +112,16 @@ function parseWebhookTimeout(input: string | undefined): number {
 }
 
 export function resolveStartupConfig(env: NodeJS.ProcessEnv): StartupConfig {
+  const host = env.HOST?.trim() || DEFAULT_HOST;
+
   return {
-    host: env.HOST?.trim() || DEFAULT_HOST,
+    host,
     port: parsePort(env.PORT),
     chromeProfileDir:
       env.CHROME_PROFILE_DIR?.trim() || DEFAULT_CHROME_PROFILE_DIR,
     cdpHttpUrl: resolveCdpHttpUrl(env),
     auth: resolveAuthMode(env.AUTH_TOKEN),
+    allowedHosts: resolveAllowedHosts(host, env.ALLOWED_HOSTS),
     webhooks: {
       urls: parseWebhookUrls(env.WEBHOOK_URLS),
       timeoutMs: parseWebhookTimeout(env.WEBHOOK_TIMEOUT_MS),

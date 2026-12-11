@@ -3,7 +3,10 @@ import { describe, expect, test, vi } from "vitest";
 import type { BookmarksGateway } from "../../src/cdp/client";
 import { EventBus } from "../../src/events/bus";
 import { resolveStartupConfig } from "../../src/config/env";
-import { isAuthorizedUpgradeRequest } from "../../src/server/auth";
+import {
+  isAllowedHost,
+  isAuthorizedUpgradeRequest,
+} from "../../src/server/auth";
 import { createApp } from "../../src/server/app";
 
 const gateway: BookmarksGateway = {
@@ -152,6 +155,58 @@ describe("auth", () => {
       .get("/sse")
       .set("Origin", "http://localhost:3000");
     expect(sse.status).toBe(403);
+  });
+
+  test("refuses requests whose Host header is not an allowed host", async () => {
+    const app = createApp({
+      gateway,
+      bus: new EventBus(),
+      auth: { enabled: false },
+      allowedHosts: ["127.0.0.1", "localhost", "[::1]"],
+    });
+
+    const foreign = await request(app)
+      .get("/healthz")
+      .set("Host", "evil.example:3222");
+    expect(foreign.status).toBe(403);
+    expect(foreign.body).toEqual({ error: "Forbidden" });
+
+    const sse = await request(app).get("/sse").set("Host", "evil.example");
+    expect(sse.status).toBe(403);
+
+    const userinfoTrick = await request(app)
+      .get("/healthz")
+      .set("Host", "evil.example@127.0.0.1");
+    expect(userinfoTrick.status).toBe(403);
+
+    for (const host of [
+      "127.0.0.1:3222",
+      "localhost",
+      "LOCALHOST:3222",
+      "[::1]:3222",
+    ]) {
+      const allowed = await request(app).get("/healthz").set("Host", host);
+      expect(allowed.status, host).toBe(200);
+    }
+  });
+
+  test("refuses a request without a Host header when hosts are restricted", () => {
+    expect(isAllowedHost({ headers: {} } as never, ["127.0.0.1"])).toBe(false);
+    expect(isAllowedHost({ headers: {} } as never, null)).toBe(true);
+  });
+
+  test("accepts any Host header when no allowed hosts are configured", async () => {
+    const app = createApp({
+      gateway,
+      bus: new EventBus(),
+      auth: { enabled: false },
+      allowedHosts: null,
+    });
+
+    const res = await request(app)
+      .get("/healthz")
+      .set("Host", "bookmarks.lan:3000");
+    expect(res.status).toBe(200);
   });
 
   test("empty AUTH_TOKEN generates token", async () => {

@@ -5,12 +5,18 @@ import { isBookmarksSyncEnabled } from "../domain/sync";
 import { EventBus, toJsonRpcNotification } from "../events/bus";
 import { handleJsonRpcPayload } from "../rpc/handler";
 import { errorResponse, JSON_RPC_ERRORS } from "../rpc/errors";
-import { createAuthMiddleware, rejectBrowserOrigin } from "./auth";
+import {
+  createAuthMiddleware,
+  createHostGuard,
+  rejectBrowserOrigin,
+} from "./auth";
 
 type AppOptions = {
   gateway: BookmarksGateway;
   bus: EventBus;
   auth: AuthMode;
+  /** Accepted Host header names; null or omitted accepts any Host. */
+  allowedHosts?: string[] | null;
 };
 
 export function createApp(options: AppOptions) {
@@ -18,6 +24,7 @@ export function createApp(options: AppOptions) {
   const authMiddleware = createAuthMiddleware(options.auth);
 
   app.use(rejectBrowserOrigin);
+  app.use(createHostGuard(options.allowedHosts));
 
   app.get("/healthz", (_req, res) => {
     res.status(200).json({ ok: true });

@@ -177,11 +177,15 @@ WebSocket RPC request frame (`GET /ws`):
 }
 ```
 
-## Network exposure (`HOST`, `Origin`)
+## Network exposure (`HOST`, `Origin`, `Host`)
 
 - `HOST` unset — the service binds to `127.0.0.1` only
 - `HOST=<address>` — bind address; the Docker image sets `HOST=0.0.0.0` so the published port works
-- Any request that carries an `Origin` header is refused with `403` on every HTTP route and on the `/ws` upgrade. Browsers send `Origin` on cross-origin requests and on every WebSocket handshake; curl and Node clients do not. This keeps a web page open in a browser on the same machine from calling the gateway, which a loopback bind alone does not prevent.
+- Any request that carries an `Origin` header is refused with `403` on every HTTP route and on the `/ws` upgrade. Browsers send `Origin` on every WebSocket handshake and on cross-origin requests other than plain `GET`/`HEAD` (so on any `POST` to `/rpc`); curl and Node clients do not. This keeps a web page open in a browser on the same machine from calling `/rpc` or `/ws`, which a loopback bind alone does not prevent.
+- A plain `GET` carries no `Origin`, neither cross-origin nor same-origin. A cross-origin page cannot read the response of such a request, but a page that points its own hostname at `127.0.0.1` (DNS rebinding) is same-origin with the gateway and could read `/sse`, `/healthz` and `/syncz`. Its requests still name the page's hostname in the `Host` header, so the `Host` header is checked as well:
+  - On a loopback bind (`HOST` unset, `localhost`, `::1` or `127.x.x.x`) only `127.0.0.1`, `localhost` and `[::1]` are accepted as `Host`, with any port. Any other or missing `Host` is refused with `403` on every HTTP route and on the `/ws` upgrade.
+  - On any other bind, such as the Docker image's `0.0.0.0`, the name clients use (published port, container name, LAN address) is not knowable, so every `Host` is accepted. Keep `AUTH_TOKEN` enabled there.
+  - `ALLOWED_HOSTS=<name1>,<name2>` — additional accepted `Host` names, without port (IPv6 in brackets). Setting it turns the check on for any bind; the loopback names stay accepted.
 
 To run without Docker against an already running Chrome:
 
