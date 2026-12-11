@@ -63,7 +63,11 @@ export async function waitForHealth(baseUrl: string): Promise<void> {
   const started = Date.now();
   while (Date.now() - started < 30_000) {
     try {
-      const res = await fetch(`${baseUrl}/healthz`);
+      // Docker Desktop can accept a connection before the container listens and
+      // then never answer it; without a timeout this poll would wait forever.
+      const res = await fetch(`${baseUrl}/healthz`, {
+        signal: AbortSignal.timeout(2_000),
+      });
       if (res.ok) {
         return;
       }
